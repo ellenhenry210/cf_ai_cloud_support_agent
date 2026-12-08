@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cf-ai-cloud-support-agent",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-01",
+  "observability": { "enabled": true },
+
+  // Static chat UI (Workers static assets)
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+
+  // LLM: Llama 3.3 on Workers AI
+  "ai": { "binding": "AI" },
+
+  // One Durable Object instance per chat session holds memory + state
+  "durable_objects": {
+    "bindings": [{ "name": "SUPPORT_AGENT", "class_name": "SupportAgent" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SupportAgent"] }]
+}

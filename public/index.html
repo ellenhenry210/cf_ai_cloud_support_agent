@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Support Assistant</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b2430; --muted:#6b7480; --accent:#f38020; --line:#e3e6ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:760px; margin:0 auto; height:100vh; display:flex; flex-direction:column; padding:16px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 0 12px; }
+  header h1 { font-size:18px; margin:0; }
+  header p { margin:0; color:var(--muted); font-size:13px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.6; cursor:default; }
+  #log { flex:1; overflow-y:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .msg { margin:0 0 12px; padding:10px 12px; border-radius:10px; white-space:pre-wrap; max-width:85%; }
+  .user { background:#fff3e8; margin-left:auto; }
+  .assistant { background:#f1f3f5; }
+  .note { color:var(--muted); font-size:13px; text-align:center; margin:8px 0; }
+  form { display:flex; gap:8px; margin-top:12px; }
+  textarea { flex:1; resize:none; font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; height:52px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Cloud Support Assistant</h1>
+      <p>Llama 3.3 on Workers AI · memory kept per session in a Durable Object</p>
+    </div>
+    <button id="reset" type="button">New conversation</button>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <textarea id="input" placeholder="Ask about VMs, VPNs, storage, firewalls, access…" maxlength="2000" required></textarea>
+    <button class="primary" id="send" type="submit">Send</button>
+  </form>
+</div>
+<script>
+  const log = document.getElementById("log");
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+
+  function newId() { return crypto.randomUUID(); }
+  let session;
+  try { session = localStorage.getItem("cf-support-session") || newId(); localStorage.setItem("cf-support-session", session); }
+  catch { session = newId(); }
+
+  function add(role, text) {
+    const div = document.createElement("div");
+    div.className = role === "note" ? "note" : "msg " + role;
+    div.textContent = text; // textContent: never render model output as HTML
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  async function loadHistory() {
+    const res = await fetch(`/api/history?session=${session}`);
+    const data = await res.json();
+    log.innerHTML = "";
+    if (data.summary) add("note", "Earlier in this conversation: " + data.summary);
+    for (const m of data.messages || []) add(m.role, m.content);
+    if (!data.messages || data.messages.length === 0)
+      add("assistant", "Hi! I'm the cloud support assistant. What can I help you with?");
+  }
+
+  document.getElementById("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    add("user", text);
+    input.value = "";
+    send.disabled = true;
+    const pending = add("assistant", "…");
+    try {
+      const res = await fetch(`/api/chat?session=${session}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      });
+      const data = await res.json();
+      pending.textContent = data.error ? "⚠ " + data.error : data.reply;
+    } catch {
+      pending.textContent = "⚠ Network error. Please try again.";
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("form").requestSubmit(); }
+  });
+
+  document.getElementById("reset").addEventListener("click", async () => {
+    await fetch(`/api/reset?session=${session}`, { method: "POST" });
+    session = newId();
+    try { localStorage.setItem("cf-support-session", session); } catch {}
+    loadHistory();
+  });
+
+  loadHistory();
+</script>
+</body>
+</html>

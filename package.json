@@ -1,0 +1,20 @@
+{
+  "name": "cf_ai_cloud_support_agent",
+  "version": "1.0.0",
+  "description": "AI cloud-support assistant on Cloudflare: Workers AI (Llama 3.3), Durable Objects memory, chat UI",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.1"
+  },
+  "private": true,
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261203.1": true
+  }
+}
