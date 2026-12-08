@@ -28,7 +28,7 @@ Durable Object "SupportAgent" (one per session, SQLite storage)
    ├─ rate limit (10 messages / minute)
    ├─ builds prompt: system rules + summary + last 12 messages
    ├─ Workers AI → Llama 3.3
-   ├─ [ESCALATE] in reply → opens ticket in tickets table
+   ├─ [ESCALATE] alone on the reply's last line → opens ticket in tickets table
    └─ after 20+ messages, folds older turns into a summary (keeps context small)
 ```
 
